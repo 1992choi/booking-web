@@ -2,20 +2,23 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import MerchantPublicDetailPage from './page';
+import MerchantPublicDetailPage, { generateMetadata } from './page';
 import { useAuthStore } from '@/lib/store/auth';
 import { renderWithQuery } from '@/lib/test-utils/renderWithQuery';
 
 const push = vi.fn();
+const notFound = vi.fn(() => {
+  throw new Error('NEXT_NOT_FOUND');
+});
 vi.mock('next/navigation', () => ({
-  useParams: () => ({ id: '1' }),
+  notFound: () => notFound(),
   usePathname: () => '/owners/1',
   useRouter: () => ({ push }),
 }));
 
-const getMerchant = vi.fn();
-vi.mock('@/lib/api/merchants', () => ({
-  getMerchant: (...args: unknown[]) => getMerchant(...args),
+const getMerchantOnServer = vi.fn();
+vi.mock('@/lib/api/server', () => ({
+  getMerchantOnServer: (...args: unknown[]) => getMerchantOnServer(...args),
 }));
 
 const getAvailableTimes = vi.fn();
@@ -62,6 +65,11 @@ const review = {
   updatedAt: '2024-05-01T09:00:00',
 };
 
+/** 서버 컴포넌트라 엘리먼트를 먼저 await 한 뒤 렌더한다. */
+async function renderPage(id = '1') {
+  return renderWithQuery(await MerchantPublicDetailPage({ params: Promise.resolve({ id }) }));
+}
+
 function resetAuth() {
   useAuthStore.setState({
     accessToken: null,
@@ -74,7 +82,8 @@ function resetAuth() {
 
 beforeEach(() => {
   push.mockClear();
-  getMerchant.mockReset();
+  notFound.mockClear();
+  getMerchantOnServer.mockReset();
   getAvailableTimes.mockReset();
   createReservation.mockReset();
   getReviewsByMerchant.mockReset();
@@ -86,40 +95,43 @@ beforeEach(() => {
 
 describe('MerchantPublicDetailPage', () => {
   it('업체 정보와 예약 대상을 보여준다', async () => {
-    getMerchant.mockResolvedValue(merchant);
+    getMerchantOnServer.mockResolvedValue(merchant);
 
-    renderWithQuery(<MerchantPublicDetailPage />);
+    await renderPage();
 
-    expect(await screen.findByText('한적한 펜션')).toBeInTheDocument();
+    expect(screen.getByText('한적한 펜션')).toBeInTheDocument();
     expect(screen.getByText('A동')).toBeInTheDocument();
   });
 
-  it('불러오기 실패 시 에러 메시지를 보여준다', async () => {
-    getMerchant.mockRejectedValue(new Error('network error'));
+  it('없는 업체면 notFound로 보낸다', async () => {
+    getMerchantOnServer.mockResolvedValue(null);
 
-    renderWithQuery(<MerchantPublicDetailPage />);
+    await expect(renderPage('999')).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(notFound).toHaveBeenCalled();
+  });
 
-    expect(await screen.findByText('업체 정보를 불러오지 못했습니다.')).toBeInTheDocument();
+  it('숫자가 아닌 id는 백엔드를 호출하지 않고 notFound로 보낸다', async () => {
+    await expect(renderPage('abc')).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(getMerchantOnServer).not.toHaveBeenCalled();
   });
 
   it('리뷰 목록을 보여준다', async () => {
-    getMerchant.mockResolvedValue(merchant);
+    getMerchantOnServer.mockResolvedValue(merchant);
     getReviewsByMerchant.mockResolvedValue([review]);
 
-    renderWithQuery(<MerchantPublicDetailPage />);
+    await renderPage();
 
     expect(await screen.findByText('좋았어요')).toBeInTheDocument();
     expect(screen.getByText('이용 후기 (1)')).toBeInTheDocument();
   });
 
   it('비로그인 상태에서 예약을 시도하면 로그인 페이지로 이동한다', async () => {
-    getMerchant.mockResolvedValue(merchant);
+    getMerchantOnServer.mockResolvedValue(merchant);
     getAvailableTimes.mockResolvedValue([
       { id: 100, startTime: '2024-05-01T09:00:00', endTime: '2024-05-01T10:00:00', status: 'OPEN' },
     ]);
 
-    renderWithQuery(<MerchantPublicDetailPage />);
-    await screen.findByText('A동');
+    await renderPage();
     await userEvent.click(screen.getByText('예약 가능 시간 보기'));
 
     const slot = await screen.findByText('09:00 ~ 10:00');
@@ -138,14 +150,13 @@ describe('MerchantPublicDetailPage', () => {
       role: 'USER',
       isAuthenticated: true,
     });
-    getMerchant.mockResolvedValue(merchant);
+    getMerchantOnServer.mockResolvedValue(merchant);
     getAvailableTimes.mockResolvedValue([
       { id: 100, startTime: '2024-05-01T09:00:00', endTime: '2024-05-01T10:00:00', status: 'OPEN' },
     ]);
     createReservation.mockResolvedValue(undefined);
 
-    renderWithQuery(<MerchantPublicDetailPage />);
-    await screen.findByText('A동');
+    await renderPage();
     await userEvent.click(screen.getByText('예약 가능 시간 보기'));
 
     const slot = await screen.findByText('09:00 ~ 10:00');
@@ -155,5 +166,19 @@ describe('MerchantPublicDetailPage', () => {
     await vi.waitFor(() =>
       expect(createReservation).toHaveBeenCalledWith({ resourceId: 10, availableTimeIds: [100], headCount: 1 })
     );
+  });
+});
+
+describe('generateMetadata', () => {
+  it('업체 이름과 설명으로 메타데이터를 만든다', async () => {
+    getMerchantOnServer.mockResolvedValue(merchant);
+
+    const metadata = await generateMetadata({ params: Promise.resolve({ id: '1' }) });
+
+    expect(metadata.title).toBe('한적한 펜션');
+    expect(metadata.description).toContain('펜션');
+    expect(metadata.description).toContain('예약 가능 항목 1개');
+    expect(metadata.alternates?.canonical).toBe('/owners/1');
+    expect(metadata.openGraph?.title).toBe('한적한 펜션 | Bookit');
   });
 });

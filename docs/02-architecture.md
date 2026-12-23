@@ -48,8 +48,10 @@ booking-web/
 │   │   │
 │   │   ├── owners/
 │   │   │   └── [id]/
-│   │   │       ├── page.tsx          # /owners/{id} (업체 상세 + 예약 + 리뷰)
-│   │   │       └── _components/      # page.tsx에서 분리한 모달/카드 컴포넌트
+│   │   │       ├── page.tsx          # /owners/{id} (업체 상세 + 예약 + 리뷰) — 서버 컴포넌트 + generateMetadata
+│   │   │       └── _components/      # page.tsx에서 분리한 클라이언트 컴포넌트
+│   │   │           ├── ResourceSection.tsx   # 예약 대상 목록 + 모달 개폐 상태 ('use client')
+│   │   │           ├── ReviewSection.tsx     # 후기 목록 조회·수정·삭제 ('use client')
 │   │   │           ├── AvailableTimesModal.tsx
 │   │   │           ├── ResourceCard.tsx
 │   │   │           └── ReviewCard.tsx
@@ -108,7 +110,8 @@ booking-web/
 │   │
 │   ├── lib/
 │   │   ├── api/                      # API 호출 함수 (서비스별 분리)
-│   │   │   ├── axios.ts              # Axios 인스턴스 + JWT 인터셉터 + 에러 코드→메시지 변환
+│   │   │   ├── axios.ts              # Axios 인스턴스 + JWT 인터셉터 + 에러 코드→메시지 변환 (브라우저 전용)
+│   │   │   ├── server.ts             # 서버 컴포넌트·generateMetadata용 fetch (백엔드 주소 직접 호출, 공개 데이터만)
 │   │   │   ├── auth.ts               # 회원가입, 로그인, 내 정보 조회, 회원 목록(ADMIN)
 │   │   │   ├── merchants.ts          # 업체 CRUD, 일별 매출 통계
 │   │   │   ├── resources.ts          # 예약 대상 CRUD, 가능시간 CRUD
@@ -196,6 +199,30 @@ booking-web/
 
 미인증 접근(토큰 없음·만료·손상) 시 `/login?redirect={pathname}`으로 리디렉션.
 role 불충족 시 `/`로 리디렉션.
+
+---
+
+## 서버/클라이언트 컴포넌트 경계
+
+인증 토큰이 Zustand(localStorage)에 있어 서버에서 읽을 수 없으므로, **로그인이 필요한 화면은 전부 클라이언트 컴포넌트**다.
+공개 화면만 서버 컴포넌트로 렌더해 초기 HTML에 데이터를 담고 `generateMetadata`를 쓴다.
+
+| 화면 | 렌더링 | 비고 |
+|------|--------|------|
+| `/owners/{id}` 업체 상세 | 서버 컴포넌트 | 업체 정보·예약 대상 목록을 서버에서 받아 HTML에 포함, `generateMetadata`로 동적 메타데이터 생성 |
+| 그 외 전체 | 클라이언트 컴포넌트 | 인증 토큰·TanStack Query 캐시에 의존 |
+
+서버 컴포넌트에서의 데이터 조회는 `src/lib/api/server.ts`를 쓴다 — 브라우저용 axios 인스턴스는 baseURL이
+`/api/v1` 상대경로라 `next.config.ts`의 rewrites 프록시에 의존하고, 서버에서는 상대경로를 풀 수 없기 때문이다.
+`generateMetadata`와 페이지 본문이 같은 데이터를 쓰므로 React `cache()`로 감싸 요청당 백엔드 호출은 한 번만 일어난다.
+
+인터랙션은 client leaf로 분리한다 (`ResourceSection`은 모달 개폐 상태만, `ReviewSection`은 로그인 사용자 기준의
+내 후기 판별과 수정·삭제를 담당). 모달·후기처럼 로그인 상태에 따라 달라지는 부분은 서버에서 렌더하지 않는다.
+
+**404 상태 코드 주의**: 루트 `loading.tsx`가 모든 페이지를 Suspense로 감싸므로 응답은 200으로 스트리밍이 시작된다.
+없는 업체에 `notFound()`를 호출하면 404 화면은 정상적으로 나오지만 HTTP 상태는 200이다(soft 404).
+Next가 `<meta name="robots" content="noindex">`를 자동으로 넣어 색인은 막힌다. 실제 404 상태 코드가 필요해지면
+`proxy.ts`에서 존재 여부를 먼저 확인해야 한다.
 
 ---
 

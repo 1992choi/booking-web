@@ -4,13 +4,17 @@
 
 ## 기술스택 학습 겸 개선
 
-- React Server Components 전환 — 현재 `src/app`의 페이지 17개가 전부 `'use client'`. Next 16 App Router를 쓰면서 서버 컴포넌트를 하나도 안 씀. 홈 화면처럼 초기 데이터 패칭이 큰 화면 하나를 서버 컴포넌트로 바꾸고 인터랙션만 client leaf로 분리
+- React Server Components 전환 — 업체 상세(`/owners/[id]`)는 완료(서버 컴포넌트 + client leaf 분리, 서버 fetch 통로는 `src/lib/api/server.ts`). 남은 공개 화면은 홈(`/`) — 카테고리 필터·무한 스크롤 때문에 경계 설계가 더 까다롭다. 로그인이 필요한 화면은 토큰이 Zustand/localStorage에 있어 서버에서 읽을 수 없으므로, 토큰을 httpOnly 쿠키로 옮기는 작업이 선행돼야 한다
 - Cache Components(`"use cache"`) 적용 검토 — Next 16 신규 캐싱 모델(`node_modules/next/dist/docs/01-app/02-guides/migrating-to-cache-components.md`). RSC 전환과 함께 가면 자연스러움
 - Playwright E2E 테스트 도입 — 현재 테스트는 vitest + RTL 컴포넌트/통합 테스트뿐, 로그인→탐색→예약 흐름을 실제 브라우저로 검증하는 E2E 없음
 
 ## 미구현 기능
 
-- 동적 SEO 메타데이터 — 업체 상세(`/owners/[id]`) 등 공개 페이지가 전부 client component라 `generateMetadata` 못 씀(루트 레이아웃 고정 메타데이터뿐). RSC 전환과 묶으면 자연스럽게 해결
+- 동적 SEO 메타데이터 — 업체 상세(`/owners/[id]`)는 `generateMetadata`로 완료(제목·설명·canonical·Open Graph). 남은 것:
+  - sitemap에 업체 상세 경로 포함 (`src/app/sitemap.ts` 주석 참고 — `src/lib/api/server.ts`에 업체 목록 조회만 추가하면 됨)
+  - OG 이미지 — 현재 `openGraph.images`가 없어 링크 공유 시 썸네일이 안 붙음. 업체에 사진 필드가 없으므로(백엔드 의존) `next/og`로 업체명 기반 이미지를 생성하는 방향
+  - 업체 상세 외 공개 화면(홈)의 동적 메타데이터 — RSC 전환 선행 필요
+- 업체 상세의 404 HTTP 상태 — 루트 `loading.tsx`가 모든 페이지를 Suspense로 감싸 응답이 200으로 스트리밍되기 시작하므로, 없는 업체는 404 화면은 나오지만 상태 코드는 200(soft 404)이다. Next가 `noindex`를 자동으로 넣어 색인은 막히므로 SEO 문제는 없지만, 실제 404 상태가 필요하면 `proxy.ts`에서 존재 여부를 먼저 확인해야 한다
 
 ---
 

@@ -85,7 +85,7 @@
 | 페이지 | URL | 사용 API |
 |--------|-----|---------|
 | 홈 (업체 목록 + 카테고리 필터 + 이름 검색) | `/` | `GET /merchants?type=&page=&size=` (카테고리는 `?category=` URL 쿼리와 동기화, 이름 검색은 이미 불러온 페이지 범위 내 클라이언트 필터링) |
-| 업체 상세 + 예약 + 리뷰 | `/owners/{id}` | `GET /merchants/{id}`, `GET /resources/{id}/available-times`, `POST /reservations`, `GET /reviews?merchantId=`, `PATCH /reviews/{id}`, `DELETE /reviews/{id}` |
+| 업체 상세 + 예약 + 리뷰 | `/owners/{id}` | `GET /merchants/{id}` (서버 컴포넌트에서 조회), `GET /resources/{id}/available-times`, `POST /reservations`, `GET /reviews?merchantId=`, `PATCH /reviews/{id}`, `DELETE /reviews/{id}` |
 
 ### 마이페이지
 
@@ -131,6 +131,10 @@
 | `/icon` | `src/app/icon.tsx` | 브라우저 탭 파비콘 (32×32, `next/og`로 생성) |
 | `/apple-icon` | `src/app/apple-icon.tsx` | iOS 홈 화면 추가 아이콘 (180×180, `next/og`로 생성) |
 | `/pwa-icon/{192\|512}` | `src/app/pwa-icon/[size]/route.tsx` | PWA 홈 화면 아이콘 — manifest의 `icons`가 참조, 그 외 크기는 404 |
+
+페이지 메타데이터는 루트 레이아웃의 정적 `metadata`(`title.template: "%s | Bookit"`, `metadataBase`)를 기준으로 하고,
+`/owners/{id}`만 `generateMetadata`로 업체명·설명·canonical·Open Graph 태그를 동적 생성한다.
+나머지 페이지는 클라이언트 컴포넌트라 `generateMetadata`를 쓸 수 없어 `useDocumentTitle` 훅으로 `<title>`만 바꾼다.
 
 ---
 

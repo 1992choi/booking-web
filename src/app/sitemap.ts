@@ -1,10 +1,10 @@
 import type { MetadataRoute } from 'next';
 import { SITE_URL } from '@/lib/constants/site';
 
-// 업체 상세(/owners/{id})는 인증 없이 열람 가능한 공개 페이지지만, 업체 목록을 가져오는
-// API(axios 클라이언트)가 브라우저 상대경로(next.config.ts rewrites)에 의존하고 있어
-// 서버에서 실행되는 이 파일에서는 그대로 호출할 수 없다. 백엔드 주소를 직접 바라보는
-// fetch로 바꾸면 전체 업체 목록을 포함시킬 수 있다 — 지금은 정적 공개 경로만 등록.
+// 업체 상세(/owners/{id})는 인증 없이 열람 가능한 공개 페이지지만, 지금은 정적 공개 경로만 등록한다.
+// 서버에서 백엔드를 직접 호출하는 통로는 `src/lib/api/server.ts`에 생겼으므로, 거기에 업체 목록
+// 조회를 추가하면 전체 업체 상세 경로를 포함시킬 수 있다 — 다만 sitemap이 백엔드에 의존하게 되어
+// 빌드/요청 시점에 백엔드가 떠 있어야 한다는 점을 감안해야 한다.
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {

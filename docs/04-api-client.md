@@ -32,6 +32,23 @@ CORS 문제 없이 백엔드 5개 서비스로 자동 프록시된다.
 
 ---
 
+## 서버 컴포넌트용 fetch (`src/lib/api/server.ts`)
+
+위 Axios 인스턴스는 baseURL이 `/api/v1` 상대경로라 **브라우저에서만** 동작한다 (rewrites 프록시 의존).
+서버 컴포넌트와 `generateMetadata`는 상대경로를 풀 수 없으므로, rewrites와 같은 환경변수를 써서 백엔드 주소를
+직접 호출하는 `fetch` 래퍼를 따로 둔다.
+
+- 404 응답은 `null`로 돌려주고(호출 측에서 `notFound()` 처리), 그 밖의 실패는 throw (`error.tsx` 경계로 전달)
+- 타임아웃 10초 — 브라우저 axios 인스턴스와 동일
+- `generateMetadata`와 페이지 본문이 같은 데이터를 쓰므로 React `cache()`로 감싸 요청당 한 번만 호출
+- 인증이 필요한 엔드포인트는 두지 않는다 — 토큰이 Zustand/localStorage에 있어 서버에서 읽을 수 없다
+
+```
+getMerchantOnServer(id: number) → MerchantDetail | null   // GET /api/v1/merchants/{id}
+```
+
+---
+
 ## API 함수 목록
 
 ### auth.ts
