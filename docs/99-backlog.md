@@ -10,10 +10,10 @@
 
 ## 미구현 기능
 
-- 동적 SEO 메타데이터 — 업체 상세(`/owners/[id]`)는 `generateMetadata`로 완료(제목·설명·canonical·Open Graph). 남은 것:
-  - sitemap에 업체 상세 경로 포함 (`src/app/sitemap.ts` 주석 참고 — `src/lib/api/server.ts`에 업체 목록 조회만 추가하면 됨)
-  - OG 이미지 — 현재 `openGraph.images`가 없어 링크 공유 시 썸네일이 안 붙음. 업체에 사진 필드가 없으므로(백엔드 의존) `next/og`로 업체명 기반 이미지를 생성하는 방향
-  - 업체 상세 외 공개 화면(홈)의 동적 메타데이터 — RSC 전환 선행 필요
+- 동적 SEO 메타데이터 — 남은 것은 업체 상세 외 공개 화면(홈)의 동적 메타데이터뿐이고, RSC 전환이 선행돼야 한다. 아래는 완료:
+  - 업체 상세(`/owners/[id]`)의 `generateMetadata`(제목·설명·canonical·Open Graph)
+  - sitemap의 업체 상세 경로 포함 (`getAllMerchantsOnServer()` + `revalidate` 1시간, 백엔드 조회 실패 시 정적 경로 폴백)
+  - OG 이미지 (`opengraph-image` 파일 컨벤션 — 루트 기본 카드 + 업체별 카드, `src/lib/og/card.tsx` 공용 레이아웃). 업체에 사진 필드가 없어 텍스트로만 그리므로, 백엔드에 사진 필드가 생기면 이미지를 얹는 쪽으로 개선 여지가 있다
 - 업체 상세의 404 HTTP 상태 — 루트 `loading.tsx`가 모든 페이지를 Suspense로 감싸 응답이 200으로 스트리밍되기 시작하므로, 없는 업체는 404 화면은 나오지만 상태 코드는 200(soft 404)이다. Next가 `noindex`를 자동으로 넣어 색인은 막히므로 SEO 문제는 없지만, 실제 404 상태가 필요하면 `proxy.ts`에서 존재 여부를 먼저 확인해야 한다
 
 ---

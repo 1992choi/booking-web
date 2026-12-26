@@ -126,7 +126,9 @@
 | 경로 | 파일 | 설명 |
 |------|------|------|
 | `/robots.txt` | `src/app/robots.ts` | 크롤러 규칙 — `/my/`, `/merchant/`, `/admin/`은 비공개라 크롤링 제외 |
-| `/sitemap.xml` | `src/app/sitemap.ts` | 정적 공개 경로(`/`, `/login`, `/signup`)만 등록 — 업체 상세 등 동적 경로는 미포함 (이유는 파일 내 주석 참고) |
+| `/sitemap.xml` | `src/app/sitemap.ts` | 정적 공개 경로(`/`, `/login`, `/signup`) + 전체 업체 상세(`/owners/{id}`) — 1시간마다 재생성(`revalidate`), 백엔드 조회 실패 시 정적 경로만으로 폴백 |
+| `/opengraph-image` | `src/app/opengraph-image.tsx` | 링크 공유 기본 썸네일 (1200×630, `next/og`로 생성) — 자체 OG 이미지가 없는 모든 경로에 붙는다 |
+| `/owners/{id}/opengraph-image` | `src/app/owners/[id]/opengraph-image.tsx` | 업체별 링크 공유 썸네일 — 업체명·유형·예약 가능 항목 수로 그린다 |
 | `/manifest.webmanifest` | `src/app/manifest.ts` | PWA 매니페스트 (앱 이름, 테마 색상, `icons` 배열) |
 | `/icon` | `src/app/icon.tsx` | 브라우저 탭 파비콘 (32×32, `next/og`로 생성) |
 | `/apple-icon` | `src/app/apple-icon.tsx` | iOS 홈 화면 추가 아이콘 (180×180, `next/og`로 생성) |
@@ -135,6 +137,10 @@
 페이지 메타데이터는 루트 레이아웃의 정적 `metadata`(`title.template: "%s | Bookit"`, `metadataBase`)를 기준으로 하고,
 `/owners/{id}`만 `generateMetadata`로 업체명·설명·canonical·Open Graph 태그를 동적 생성한다.
 나머지 페이지는 클라이언트 컴포넌트라 `generateMetadata`를 쓸 수 없어 `useDocumentTitle` 훅으로 `<title>`만 바꾼다.
+
+`og:image`는 `opengraph-image` 파일 컨벤션이 자동으로 붙인다 — 세그먼트에 파일이 있으면 그것이, 없으면 루트의 기본
+이미지가 쓰이므로 `generateMetadata`에서 `openGraph.images`를 직접 지정하지 않는다. 카드 레이아웃은 `src/lib/og/card.tsx`
+공용 컴포넌트에 있다(업체에 사진 필드가 없어 텍스트로만 그린다).
 
 ---
 

@@ -35,7 +35,8 @@ booking-web/
 │   │   ├── error.tsx                 # 라우트 세그먼트 에러 바운더리
 │   │   ├── not-found.tsx             # 404 화면
 │   │   ├── robots.ts                 # /robots.txt (MetadataRoute.Robots)
-│   │   ├── sitemap.ts                # /sitemap.xml (MetadataRoute.Sitemap, 현재 정적 공개 경로만)
+│   │   ├── sitemap.ts                # /sitemap.xml (MetadataRoute.Sitemap, 정적 공개 경로 + 업체 상세, 1시간마다 재생성)
+│   │   ├── opengraph-image.tsx       # 링크 공유 기본 썸네일 (next/og ImageResponse로 생성, 1200×630)
 │   │   ├── manifest.ts               # /manifest.webmanifest (PWA 메타데이터, icons는 pwa-icon 라우트 참조)
 │   │   ├── icon.tsx                  # 브라우저 탭 파비콘 (next/og ImageResponse로 생성, 32×32)
 │   │   ├── apple-icon.tsx            # iOS 홈 화면 아이콘 (next/og ImageResponse로 생성, 180×180)
@@ -49,6 +50,7 @@ booking-web/
 │   │   ├── owners/
 │   │   │   └── [id]/
 │   │   │       ├── page.tsx          # /owners/{id} (업체 상세 + 예약 + 리뷰) — 서버 컴포넌트 + generateMetadata
+│   │   │       ├── opengraph-image.tsx       # 업체별 링크 공유 썸네일 (업체명·유형으로 생성)
 │   │   │       └── _components/      # page.tsx에서 분리한 클라이언트 컴포넌트
 │   │   │           ├── ResourceSection.tsx   # 예약 대상 목록 + 모달 개폐 상태 ('use client')
 │   │   │           ├── ReviewSection.tsx     # 후기 목록 조회·수정·삭제 ('use client')
@@ -133,7 +135,10 @@ booking-web/
 │   │   │   ├── payment.ts             # 결제 상태 라벨 + 뱃지 색상 cva(paymentStatusBadgeVariants)
 │   │   │   ├── notification.ts        # 알림 타입 라벨
 │   │   │   ├── user.ts                # 역할 라벨 + 뱃지 색상 cva(roleBadgeVariants)
-│   │   │   └── site.ts                # SITE_URL (robots.txt/sitemap.xml용 배포 주소) + BRAND_COLOR (앱 아이콘용)
+│   │   │   └── site.ts                # SITE_URL (robots.txt/sitemap.xml용 배포 주소) + BRAND_COLOR (앱 아이콘·OG 이미지용)
+│   │   │
+│   │   ├── og/
+│   │   │   └── card.tsx               # OG 이미지 공통 카드 레이아웃 (next/og satori용, 제목 길이에 따라 글자 크기 조정)
 │   │   │
 │   │   ├── validation/                # React Hook Form용 zod 스키마
 │   │   │   ├── common.ts              # 공용 필드 스키마 (전화번호 등)

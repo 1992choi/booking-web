@@ -45,6 +45,7 @@ CORS 문제 없이 백엔드 5개 서비스로 자동 프록시된다.
 
 ```
 getMerchantOnServer(id: number) → MerchantDetail | null   // GET /api/v1/merchants/{id}
+getAllMerchantsOnServer() → MerchantSummary[]              // GET /api/v1/merchants — 페이지를 끝까지 따라가며 합침 (sitemap용, 최대 20페이지×100건)
 ```
 
 ---
