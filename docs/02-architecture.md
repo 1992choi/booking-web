@@ -28,7 +28,13 @@ booking-web/
 ├── src/
 │   ├── app/                          # Next.js App Router (폴더 = 라우트)
 │   │   ├── layout.tsx                # 루트 레이아웃 (공통 Provider 포함)
-│   │   ├── page.tsx                  # 홈 (/)
+│   │   ├── page.tsx                  # 홈 (/) — 서버 컴포넌트, 목록은 Suspense 경계 안에서 스트리밍
+│   │   ├── _components/              # 홈 page.tsx에서 분리한 조각
+│   │   │   ├── categories.ts         # 카테고리 탭 정의 + ?category= 파싱
+│   │   │   ├── CategoryTabs.tsx      # 카테고리 탭 (서버 컴포넌트, 링크 기반)
+│   │   │   ├── MerchantList.tsx      # 목록 첫 페이지 서버 조회 (Suspense 대상)
+│   │   │   ├── MerchantGrid.tsx      # 이름 검색 + 무한 스크롤 ('use client')
+│   │   │   └── MerchantGridSkeleton.tsx  # 목록 로딩 placeholder
 │   │   ├── providers.tsx             # TanStack Query Provider + 알림 SSE 구독 + ChatWidget 마운트
 │   │   ├── globals.css               # 전역 스타일 + Tailwind v4 @theme (다크 모드 미지원, 시스템 설정과 무관하게 라이트 모드 강제)
 │   │   ├── loading.tsx               # 라우트 전환 중 공용 로딩 스켈레톤
@@ -214,6 +220,7 @@ role 불충족 시 `/`로 리디렉션.
 
 | 화면 | 렌더링 | 비고 |
 |------|--------|------|
+| `/` 홈 | 서버 컴포넌트 | 업체 목록 첫 페이지를 서버에서 받아 HTML에 포함, 카테고리 필터는 `?category=` 쿼리가 단일 출처 |
 | `/owners/{id}` 업체 상세 | 서버 컴포넌트 | 업체 정보·예약 대상 목록을 서버에서 받아 HTML에 포함, `generateMetadata`로 동적 메타데이터 생성 |
 | 그 외 전체 | 클라이언트 컴포넌트 | 인증 토큰·TanStack Query 캐시에 의존 |
 
@@ -223,6 +230,15 @@ role 불충족 시 `/`로 리디렉션.
 
 인터랙션은 client leaf로 분리한다 (`ResourceSection`은 모달 개폐 상태만, `ReviewSection`은 로그인 사용자 기준의
 내 후기 판별과 수정·삭제를 담당). 모달·후기처럼 로그인 상태에 따라 달라지는 부분은 서버에서 렌더하지 않는다.
+
+**홈의 경계**: 카테고리 탭은 상태를 가진 버튼이 아니라 `?category=`를 바꾸는 링크(서버 컴포넌트)다 — URL이 단일
+출처이므로 서버가 그 값으로 첫 페이지를 받아온다. 이름 검색(입력 상태)과 무한 스크롤(IntersectionObserver)만
+client leaf(`MerchantGrid`)가 맡고, 서버에서 받은 첫 페이지는 `useInfiniteQuery`의 `initialData`로 넘겨 마운트
+직후 같은 요청을 반복하지 않는다(`staleTime` 1분).
+
+목록 조회(`MerchantList`)만 `<Suspense>`로 감싼다. 백엔드를 기다리는 동안 헤더·탭이 담긴 HTML이 먼저
+스트리밍되고 목록 자리에는 스켈레톤이 보인다 — 루트 `loading.tsx`(다른 화면용 스켈레톤)가 홈 전체를 덮지 않는다.
+탭을 바꾸면 `Suspense`의 `key`가 바뀌어 스켈레톤부터 다시 보여 준다.
 
 **404 상태 코드 주의**: 루트 `loading.tsx`가 모든 페이지를 Suspense로 감싸므로 응답은 200으로 스트리밍이 시작된다.
 없는 업체에 `notFound()`를 호출하면 404 화면은 정상적으로 나오지만 HTTP 상태는 200이다(soft 404).

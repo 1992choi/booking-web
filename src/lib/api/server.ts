@@ -1,6 +1,7 @@
 import { cache } from 'react';
-import type { MerchantDetail, MerchantSummary } from '@/lib/types/merchant';
+import type { MerchantDetail, MerchantSummary, MerchantType } from '@/lib/types/merchant';
 import type { PageResponse } from '@/lib/types/common';
+import { MERCHANT_LIST_PAGE_SIZE } from '@/lib/constants/merchant';
 
 /* 서버 컴포넌트·generateMetadata에서 쓰는 백엔드 호출.
  *
@@ -36,21 +37,47 @@ export const getMerchantOnServer = cache(
     getJson<MerchantDetail>(`${RESERVATION_SERVICE_URL}/api/v1/merchants/${id}`)
 );
 
-/** 업체 목록을 끝까지 따라갈 때 쓰는 페이지 크기와 안전 상한.
- *  업체 수가 많아져도 sitemap 생성이 무한정 길어지지 않도록 최대 2,000개까지만 모은다. */
-const MERCHANT_PAGE_SIZE = 100;
-const MERCHANT_MAX_PAGES = 20;
+/** GET /api/v1/merchants 쿼리 — 브라우저 클라이언트(`./merchants`)와 같은 파라미터를 쓴다. */
+function merchantsUrl(type: MerchantType | undefined, page: number, size: number): string {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  if (type) params.set('type', type);
+  return `${RESERVATION_SERVICE_URL}/api/v1/merchants?${params}`;
+}
+
+const EMPTY_MERCHANT_PAGE: PageResponse<MerchantSummary> = {
+  content: [],
+  totalElements: 0,
+  totalPages: 0,
+  size: MERCHANT_LIST_PAGE_SIZE,
+  page: 0,
+};
+
+/** GET /api/v1/merchants — 공개 업체 목록 첫 페이지.
+ *  홈을 서버에서 그릴 때 쓰고, 이어지는 페이지는 브라우저가 무한 스크롤로 받아온다. */
+export const getMerchantsFirstPageOnServer = cache(
+  async (type?: MerchantType): Promise<PageResponse<MerchantSummary>> => {
+    const result = await getJson<PageResponse<MerchantSummary>>(
+      merchantsUrl(type, 0, MERCHANT_LIST_PAGE_SIZE)
+    );
+    // 목록 엔드포인트가 404를 줄 일은 없지만 getJson 계약상 null이 가능하다.
+    return result ?? EMPTY_MERCHANT_PAGE;
+  }
+);
+
+/** sitemap은 전체 경로가 필요해 더 큰 페이지로 훑는다.
+ *  업체 수가 많아져도 생성이 무한정 길어지지 않도록 최대 2,000개까지만 모은다. */
+const SITEMAP_PAGE_SIZE = 100;
+const SITEMAP_MAX_PAGES = 20;
 
 /** GET /api/v1/merchants — 공개 업체 목록 전체(페이지를 끝까지 따라가며 합친다).
  *  "모든 업체 경로"가 필요한 sitemap 생성용. 실패 시 throw하므로 호출 측에서 폴백을 정해야 한다. */
 export const getAllMerchantsOnServer = cache(async (): Promise<MerchantSummary[]> => {
   const merchants: MerchantSummary[] = [];
 
-  for (let page = 0; page < MERCHANT_MAX_PAGES; page += 1) {
+  for (let page = 0; page < SITEMAP_MAX_PAGES; page += 1) {
     const result = await getJson<PageResponse<MerchantSummary>>(
-      `${RESERVATION_SERVICE_URL}/api/v1/merchants?page=${page}&size=${MERCHANT_PAGE_SIZE}`
+      merchantsUrl(undefined, page, SITEMAP_PAGE_SIZE)
     );
-    // 목록 엔드포인트가 404를 줄 일은 없지만 getJson 계약상 null이 가능하다.
     if (!result) break;
 
     merchants.push(...result.content);
